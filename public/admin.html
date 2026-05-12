@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Admin · Unit Conversion</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #273449;
+    --panel-3: #334155;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-strong: #0ea5e9;
+    --good: #4ade80;
+    --bad: #f87171;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+    color: var(--text); min-height: 100vh;
+  }
+
+  /* Top bar */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1rem 1.5rem; background: rgba(15,23,42,.85); border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 10;
+  }
+  .topbar h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+  .topbar h1 a { color: var(--text); text-decoration: none; }
+  .topbar .user { color: var(--muted); font-size: .85rem; margin-right: 1rem; }
+
+  /* Tabs */
+  .tabs {
+    display: flex; gap: .25rem; padding: 0 1.5rem;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .tab {
+    padding: .85rem 1.1rem; border: none; background: transparent;
+    color: var(--muted); cursor: pointer; font-size: .9rem; font-weight: 500;
+    border-bottom: 2px solid transparent; transition: color .15s, border-color .15s;
+    white-space: nowrap;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* Main content */
+  .container { max-width: 1280px; margin: 0 auto; padding: 1.5rem; }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex; gap: 1rem; align-items: center; margin-bottom: 1rem;
+  }
+  .toolbar input[type=search] {
+    flex: 1; max-width: 320px; padding: .55rem .8rem;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; outline: none; font-size: .9rem;
+  }
+  .toolbar input[type=search]:focus { border-color: var(--accent); }
+  .count-badge { color: var(--muted); font-size: .85rem; }
+
+  /* Buttons */
+  button.btn {
+    padding: .55rem 1rem; font-size: .9rem; font-weight: 500;
+    border-radius: 8px; cursor: pointer; border: 1px solid transparent;
+    transition: background .15s, border-color .15s, transform .05s;
+  }
+  button.btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--accent-strong); color: white; }
+  .btn-primary:hover { background: var(--accent); }
+  .btn-ghost { background: transparent; color: var(--text); border-color: var(--border); }
+  .btn-ghost:hover { background: var(--panel-2); }
+  .btn-danger { background: transparent; color: var(--bad); border-color: rgba(248,113,113,.4); }
+  .btn-danger:hover { background: rgba(248,113,113,.1); }
+  .btn-sm { padding: .35rem .65rem; font-size: .8rem; }
+
+  /* Table */
+  .table-wrap {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    overflow: auto; max-height: calc(100vh - 280px);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  thead th {
+    position: sticky; top: 0; background: var(--panel-2); color: var(--muted);
+    text-align: left; padding: .65rem .9rem; font-weight: 600; font-size: .75rem;
+    text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: .65rem .9rem; border-bottom: 1px solid rgba(51,65,85,.5);
+    vertical-align: middle;
+  }
+  tbody tr:hover { background: rgba(56,189,248,.04); }
+  tbody tr:last-child td { border-bottom: none; }
+  .actions-cell { white-space: nowrap; }
+  .actions-cell button { margin-right: .35rem; }
+  .pill {
+    display: inline-block; padding: .1rem .55rem; border-radius: 999px;
+    font-size: .7rem; font-weight: 500;
+  }
+  .pill.good { background: rgba(74,222,128,.15); color: var(--good); }
+  .pill.bad { background: rgba(248,113,113,.15); color: var(--bad); }
+  .pill.muted { background: var(--panel-2); color: var(--muted); }
+  .mono { font-family: ui-monospace, "Consolas", monospace; font-size: .85em; }
+
+  /* Empty state */
+  .empty {
+    padding: 3rem 1rem; text-align: center; color: var(--muted);
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.65); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; z-index: 100; padding: 1rem;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    width: 100%; max-width: 560px; max-height: 90vh; overflow: auto;
+    box-shadow: 0 20px 50px rgba(0,0,0,.5);
+  }
+  .modal header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 1rem 1.25rem; border-bottom: 1px solid var(--border);
+  }
+  .modal header h2 { margin: 0; font-size: 1.1rem; }
+  .modal .close {
+    background: transparent; border: none; color: var(--muted); cursor: pointer;
+    font-size: 1.5rem; line-height: 1; padding: 0 .25rem;
+  }
+  .modal .close:hover { color: var(--text); }
+  .modal-body { padding: 1.25rem; }
+  .modal-body .field { margin-bottom: 1rem; }
+  .modal-body label {
+    display: block; font-size: .75rem; color: var(--muted); margin-bottom: .3rem;
+    text-transform: uppercase; letter-spacing: .05em; font-weight: 600;
+  }
+  .modal-body label .req { color: var(--bad); margin-left: .15rem; }
+  .modal-body input, .modal-body select, .modal-body textarea {
+    width: 100%; padding: .55rem .75rem; font-size: .92rem;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; outline: none; font-family: inherit;
+  }
+  .modal-body textarea { resize: vertical; min-height: 60px; }
+  .modal-body input:focus, .modal-body select:focus, .modal-body textarea:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56,189,248,.18);
+  }
+  .modal-body .hint { font-size: .75rem; color: var(--muted); margin-top: .25rem; }
+  .modal-body .checkbox { display: flex; align-items: center; gap: .5rem; margin-top: .35rem; }
+  .modal-body .checkbox input { width: auto; }
+  .modal footer {
+    padding: 1rem 1.25rem; border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: .5rem;
+  }
+  .form-error {
+    background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.3);
+    color: var(--bad); padding: .6rem .8rem; border-radius: 8px; margin-bottom: 1rem;
+    font-size: .85rem; display: none;
+  }
+  .form-error.show { display: block; }
+
+  /* Login */
+  .login-wrap {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem;
+  }
+  .login-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 2rem; width: 100%; max-width: 380px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.4);
+  }
+  .login-card h2 { margin: 0 0 .25rem; font-size: 1.3rem; text-align: center; }
+  .login-card .sub { color: var(--muted); text-align: center; margin-bottom: 1.5rem; font-size: .85rem; }
+  .login-card .field { margin-bottom: 1rem; }
+  .login-card label { display: block; font-size: .75rem; color: var(--muted); margin-bottom: .35rem; text-transform: uppercase; letter-spacing: .05em; }
+  .login-card input {
+    width: 100%; padding: .65rem .85rem; font-size: .95rem;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; outline: none;
+  }
+  .login-card input:focus { border-color: var(--accent); }
+  .login-card button { width: 100%; padding: .7rem; margin-top: .5rem; }
+  .login-card .default-creds {
+    margin-top: 1rem; padding: .75rem; background: var(--panel-2); border-radius: 8px;
+    font-size: .75rem; color: var(--muted); text-align: center; font-family: ui-monospace, monospace;
+  }
+
+  /* Toast */
+  #toasts {
+    position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 200;
+    display: flex; flex-direction: column; gap: .5rem;
+  }
+  .toast {
+    padding: .75rem 1rem; border-radius: 8px; min-width: 240px; max-width: 380px;
+    background: var(--panel); border: 1px solid var(--border); font-size: .88rem;
+    box-shadow: 0 8px 24px rgba(0,0,0,.4);
+    animation: slideIn .2s ease-out;
+  }
+  .toast.success { border-color: rgba(74,222,128,.4); color: var(--good); }
+  .toast.error { border-color: rgba(248,113,113,.4); color: var(--bad); }
+  @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- Login screen -->
+<div id="loginScreen" class="login-wrap">
+  <div class="login-card">
+    <h2>Admin Sign-in</h2>
+    <div class="sub">Unit Conversion API</div>
+    <form id="loginForm">
+      <div class="form-error" id="loginError"></div>
+      <div class="field">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" required autocomplete="username" value="admin@example.com" />
+      </div>
+      <div class="field">
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" required autocomplete="current-password" value="Admin@12345" />
+      </div>
+      <button type="submit" class="btn btn-primary">Sign in</button>
+    </form>
+    <div class="default-creds">
+      Default: admin@example.com / Admin@12345
+    </div>
+  </div>
+</div>
+
+<!-- Main app (hidden until logged in) -->
+<div id="app" class="hidden">
+  <div class="topbar">
+    <h1><a href="/">← Unit Conversion</a> · Admin</h1>
+    <div>
+      <span class="user" id="userInfo"></span>
+      <button class="btn btn-ghost" id="logoutBtn">Logout</button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-tab="categories">Categories</button>
+    <button class="tab" data-tab="units">Units</button>
+    <button class="tab" data-tab="conversions">Conversions</button>
+    <button class="tab" data-tab="chemicals">Chemicals</button>
+    <!-- <button class="tab" data-tab="users">Users</button> -->
+  </div>
+
+  <div class="container">
+    <div class="toolbar">
+      <button class="btn btn-primary" id="newBtn">+ New</button>
+      <input type="search" id="searchInput" placeholder="Search…" />
+      <span class="count-badge" id="countBadge"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table id="dataTable">
+        <thead><tr id="tableHead"></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+      <div class="empty hidden" id="emptyState">No items.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <header>
+      <h2 id="modalTitle">New</h2>
+      <button class="close" id="modalClose" type="button">&times;</button>
+    </header>
+    <form id="modalForm">
+      <div class="modal-body">
+        <div class="form-error" id="modalError"></div>
+        <div id="modalFields"></div>
+      </div>
+      <footer>
+        <button type="button" class="btn btn-ghost" id="modalCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="modalSave">Save</button>
+      </footer>
+    </form>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+// ============================================================
+// API helpers
+// ============================================================
+const API = "/api";
+const TOKEN_KEY = "uc_admin_token";
+const USER_KEY = "uc_admin_user";
+
+const $ = (id) => document.getElementById(id);
+
+function getToken() { return localStorage.getItem(TOKEN_KEY); }
+function setToken(t) { localStorage.setItem(TOKEN_KEY, t); }
+function clearAuth() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+}
+
+async function api(path, opts = {}) {
+  const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${API}${path}`, { ...opts, headers });
+  let json = null;
+  try { json = await res.json(); } catch (_) {}
+  if (!res.ok || !json || json.success === false) {
+    const msg = (json && (json.message || (json.errors && JSON.stringify(json.errors)))) || `HTTP ${res.status}`;
+    if (res.status === 401) {
+      clearAuth();
+      showLogin();
+    }
+    throw new Error(msg);
+  }
+  return json;
+}
+
+// ============================================================
+// Toasts
+// ============================================================
+function toast(msg, type = "success") {
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  $("toasts").appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ============================================================
+// Resource configs — declare each admin resource here
+// ============================================================
+const RESOURCES = {
+  categories: {
+    label: "Category",
+    endpoint: "/categories",
+    needsRefs: [],
+    columns: [
+      { key: "id", label: "ID", width: "60px" },
+      { key: "code", label: "Code", render: v => `<span class="mono">${escapeHtml(v)}</span>` },
+      { key: "name", label: "Name" },
+      { key: "baseUnitCode", label: "Base Unit", render: v => v ? `<span class="mono">${escapeHtml(v)}</span>` : "" },
+      { key: "description", label: "Description", render: v => v ? escapeHtml(v) : `<span class="pill muted">—</span>` },
+      { key: "isActive", label: "Active", render: renderActivePill },
+    ],
+    fields: [
+      { name: "code", label: "Code", type: "text", required: true, hint: "e.g. MASS, VOLUME (uppercase, unique)" },
+      { name: "name", label: "Name", type: "text", required: true },
+      { name: "baseUnitCode", label: "Base Unit Code", type: "text", required: true, hint: "code of the unit that serves as base for this category" },
+      { name: "description", label: "Description", type: "textarea" },
+      { name: "isActive", label: "Active", type: "checkbox", default: true, editOnly: true },
+    ],
+    searchFields: ["code", "name", "baseUnitCode", "description"],
+  },
+
+  units: {
+    label: "Unit",
+    endpoint: "/units",
+    needsRefs: ["categories"],
+    columns: [
+      { key: "id", label: "ID", width: "60px" },
+      { key: "category", label: "Category", render: c => c ? `<span class="pill muted">${escapeHtml(c.code)}</span>` : "" },
+      { key: "code", label: "Code", render: v => `<span class="mono">${escapeHtml(v)}</span>` },
+      { key: "name", label: "Name" },
+      { key: "symbol", label: "Symbol", render: v => v ? `<span class="mono">${escapeHtml(v)}</span>` : "" },
+      { key: "toBaseFactor", label: "To-base", render: v => `<span class="mono">${v}</span>` },
+      { key: "isBase", label: "Base", render: v => v ? `<span class="pill good">✓</span>` : "" },
+      { key: "isActive", label: "Active", render: renderActivePill },
+    ],
+    fields: [
+      { name: "categoryId", label: "Category", type: "select", required: true, options: () => refs.categories.map(c => ({ value: c.id, label: `${c.code} — ${c.name}` })) },
+      { name: "code", label: "Code", type: "text", required: true, hint: "e.g. kg, MT, L, m3" },
+      { name: "name", label: "Name", type: "text", required: true },
+      { name: "symbol", label: "Symbol", type: "text" },
+      { name: "toBaseFactor", label: "To-base factor", type: "number", step: "any", required: true, hint: "multiplier to convert to category's base unit" },
+      { name: "isBase", label: "Is base unit for category", type: "checkbox" },
+      { name: "notes", label: "Notes", type: "textarea" },
+      { name: "isActive", label: "Active", type: "checkbox", default: true, editOnly: true },
+    ],
+    searchFields: ["code", "name", "symbol"],
+    searchExtract: (u) => [u.code, u.name, u.symbol, u.category && u.category.code].filter(Boolean).join(" "),
+  },
+
+  conversions: {
+    label: "Conversion",
+    endpoint: "/conversions",
+    needsRefs: ["categories", "units"],
+    columns: [
+      { key: "id", label: "ID", width: "60px" },
+      { key: "category", label: "Category", render: c => c ? `<span class="pill muted">${escapeHtml(c.code)}</span>` : "" },
+      { key: "fromUnit", label: "From", render: u => u ? `<span class="mono">${escapeHtml(u.code)}</span>` : "" },
+      { key: "toUnit", label: "To", render: u => u ? `<span class="mono">${escapeHtml(u.code)}</span>` : "" },
+      { key: "factor", label: "Factor", render: v => `<span class="mono">${v}</span>` },
+      { key: "formula", label: "Formula", render: v => v ? `<span class="mono">${escapeHtml(v)}</span>` : "" },
+      { key: "isActive", label: "Active", render: renderActivePill },
+    ],
+    fields: [
+      { name: "categoryId", label: "Category", type: "select", required: true, options: () => refs.categories.map(c => ({ value: c.id, label: `${c.code} — ${c.name}` })) },
+      { name: "fromUnitId", label: "From Unit", type: "select", required: true, options: (form) => filteredUnits(form).map(u => ({ value: u.id, label: `${u.code} — ${u.name}` })), dependsOn: ["categoryId"] },
+      { name: "toUnitId", label: "To Unit", type: "select", required: true, options: (form) => filteredUnits(form).map(u => ({ value: u.id, label: `${u.code} — ${u.name}` })), dependsOn: ["categoryId"] },
+      { name: "factor", label: "Factor", type: "number", step: "any", required: true, hint: "value_to = value_from * factor" },
+      { name: "formula", label: "Formula (display)", type: "text", hint: "free-text formula shown to API users" },
+      { name: "example", label: "Example", type: "text" },
+      { name: "notes", label: "Notes", type: "textarea" },
+      { name: "isActive", label: "Active", type: "checkbox", default: true, editOnly: true },
+    ],
+    searchFields: ["formula", "example", "notes"],
+    searchExtract: (c) => [c.fromUnit && c.fromUnit.code, c.toUnit && c.toUnit.code, c.category && c.category.code, c.formula, c.notes].filter(Boolean).join(" "),
+  },
+
+  chemicals: {
+    label: "Chemical",
+    endpoint: "/chemicals",
+    needsRefs: [],
+    columns: [
+      { key: "id", label: "ID", width: "60px" },
+      { key: "code", label: "Code", render: v => `<span class="mono">${escapeHtml(v)}</span>` },
+      { key: "name", label: "Name" },
+      { key: "temperatureC", label: "T (°C)", render: v => v != null ? `${v}` : "" },
+      { key: "densityKgPerL", label: "ρ (kg/L)", render: v => `<span class="mono">${v}</span>` },
+      { key: "isActive", label: "Active", render: renderActivePill },
+    ],
+    fields: [
+      { name: "code", label: "Code", type: "text", required: true, hint: "e.g. ETHANOL_100, GASOLINE" },
+      { name: "name", label: "Name", type: "text", required: true },
+      { name: "temperatureC", label: "Temperature (°C)", type: "number", step: "any" },
+      { name: "densityKgPerL", label: "Density (kg/L)", type: "number", step: "any", required: true, hint: "the primary density used by the engine" },
+      { name: "densityKgPerM3", label: "Density (kg/m³)", type: "number", step: "any", hint: "auto-calculated from kg/L if blank on create" },
+      { name: "densityLbPerUSGal", label: "Density (lb/US gal)", type: "number", step: "any" },
+      { name: "notes", label: "Notes", type: "textarea" },
+      { name: "isActive", label: "Active", type: "checkbox", default: true, editOnly: true },
+    ],
+    searchFields: ["code", "name", "notes"],
+  },
+
+  users: {
+    label: "User",
+    endpoint: null,
+    listEndpoint: null,
+    createEndpoint: "/auth/register",
+    readOnly: true,
+    needsRefs: [],
+    customMessage: "User listing is not exposed by the API. You can create users below (note: the /register endpoint always creates role=user — the API does not allow creating admins via this endpoint without code changes).",
+    columns: [
+      { key: "id", label: "ID", width: "60px" },
+      { key: "name", label: "Name" },
+      { key: "email", label: "Email" },
+      { key: "role", label: "Role", render: v => `<span class="pill ${v === 'admin' ? 'good' : 'muted'}">${escapeHtml(v)}</span>` },
+    ],
+    fields: [
+      { name: "name", label: "Name", type: "text", required: true },
+      { name: "email", label: "Email", type: "email", required: true },
+      { name: "password", label: "Password", type: "password", required: true, hint: "minimum 6 characters" },
+    ],
+    searchFields: ["name", "email", "role"],
+  },
+};
+
+// ============================================================
+// State
+// ============================================================
+const refs = { categories: [], units: [], chemicals: [] };
+let currentTab = "categories";
+let currentData = [];
+let currentFilter = "";
+
+// ============================================================
+// Renderers / utils
+// ============================================================
+function escapeHtml(s) {
+  if (s == null) return "";
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function renderActivePill(v) {
+  return v ? `<span class="pill good">Active</span>` : `<span class="pill bad">Inactive</span>`;
+}
+function filteredUnits(form) {
+  const catId = form.categoryId ? Number(form.categoryId) : null;
+  return refs.units.filter(u => !catId || u.categoryId === catId);
+}
+
+// ============================================================
+// Login
+// ============================================================
+function showLogin() {
+  $("loginScreen").classList.remove("hidden");
+  $("app").classList.add("hidden");
+}
+function showApp() {
+  $("loginScreen").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  const user = JSON.parse(localStorage.getItem(USER_KEY) || "null");
+  if (user) $("userInfo").textContent = `${user.name || user.email} (${user.role})`;
+  loadRefsAndRender();
+}
+
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = $("loginError");
+  err.classList.remove("show");
+  try {
+    const json = await api("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: $("loginEmail").value, password: $("loginPassword").value }),
+    });
+    setToken(json.data.token);
+    localStorage.setItem(USER_KEY, JSON.stringify(json.data.user));
+    if (json.data.user.role !== "admin") {
+      err.textContent = "Account is not an admin. Some operations will be rejected by the server.";
+      err.classList.add("show");
+    }
+    showApp();
+  } catch (e) {
+    err.textContent = e.message;
+    err.classList.add("show");
+  }
+});
+
+$("logoutBtn").addEventListener("click", () => { clearAuth(); showLogin(); });
+
+// ============================================================
+// Tabs
+// ============================================================
+$("tabs").addEventListener("click", (e) => {
+  const t = e.target.closest(".tab");
+  if (!t) return;
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
+  currentTab = t.dataset.tab;
+  currentFilter = "";
+  $("searchInput").value = "";
+  renderResource();
+});
+
+// ============================================================
+// Search
+// ============================================================
+$("searchInput").addEventListener("input", (e) => {
+  currentFilter = e.target.value.toLowerCase().trim();
+  renderTable();
+});
+
+// ============================================================
+// Resource list rendering
+// ============================================================
+async function loadRefsAndRender() {
+  try {
+    const [cats, units, chems] = await Promise.all([
+      api("/categories"),
+      api("/units"),
+      api("/chemicals"),
+    ]);
+    refs.categories = cats.data;
+    refs.units = units.data;
+    refs.chemicals = chems.data;
+  } catch (e) {
+    toast(`Failed to load reference data: ${e.message}`, "error");
+  }
+  renderResource();
+}
+
+async function renderResource() {
+  const cfg = RESOURCES[currentTab];
+  const head = $("tableHead");
+  head.innerHTML = cfg.columns.map(c => `<th ${c.width ? `style="width:${c.width}"` : ""}>${escapeHtml(c.label)}</th>`).join("") + `<th style="width:140px">Actions</th>`;
+
+  $("newBtn").textContent = `+ New ${cfg.label}`;
+
+  if (cfg.listEndpoint === null) {
+    currentData = [];
+    if (cfg.customMessage) {
+      $("tableBody").innerHTML = "";
+      $("emptyState").textContent = cfg.customMessage;
+      $("emptyState").classList.remove("hidden");
+      $("countBadge").textContent = "";
+      return;
+    }
+  }
+
+  try {
+    if (cfg.endpoint) {
+      const json = await api(cfg.endpoint);
+      currentData = json.data || [];
+    }
+    renderTable();
+  } catch (e) {
+    toast(`Failed to load ${cfg.label}: ${e.message}`, "error");
+  }
+}
+
+function renderTable() {
+  const cfg = RESOURCES[currentTab];
+  const body = $("tableBody");
+  let data = currentData;
+  if (currentFilter) {
+    data = data.filter(row => {
+      const text = cfg.searchExtract
+        ? cfg.searchExtract(row).toLowerCase()
+        : (cfg.searchFields || Object.keys(row)).map(f => row[f]).filter(v => typeof v === "string" || typeof v === "number").join(" ").toLowerCase();
+      return text.includes(currentFilter);
+    });
+  }
+  $("countBadge").textContent = `${data.length} item${data.length === 1 ? "" : "s"}`;
+  if (data.length === 0) {
+    body.innerHTML = "";
+    $("emptyState").textContent = cfg.customMessage || "No items match.";
+    $("emptyState").classList.remove("hidden");
+    return;
+  }
+  $("emptyState").classList.add("hidden");
+  body.innerHTML = data.map(row => {
+    const cells = cfg.columns.map(c => {
+      const v = row[c.key];
+      return `<td>${c.render ? c.render(v, row) : (v == null ? "" : escapeHtml(v))}</td>`;
+    }).join("");
+    const actions = `<td class="actions-cell">
+      ${cfg.readOnly ? "" : `<button class="btn btn-ghost btn-sm" data-action="edit" data-id="${row.id}">Edit</button>`}
+      ${cfg.readOnly ? "" : `<button class="btn btn-danger btn-sm" data-action="delete" data-id="${row.id}">Delete</button>`}
+    </td>`;
+    return `<tr>${cells}${actions}</tr>`;
+  }).join("");
+}
+
+// Row action delegation
+$("tableBody").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  const cfg = RESOURCES[currentTab];
+  const row = currentData.find(r => r.id === id);
+  if (btn.dataset.action === "edit") {
+    openModal("edit", row);
+  } else if (btn.dataset.action === "delete") {
+    if (!confirm(`Delete this ${cfg.label.toLowerCase()} (id=${id})?`)) return;
+    try {
+      await api(`${cfg.endpoint}/${id}`, { method: "DELETE" });
+      toast(`${cfg.label} deleted`);
+      await loadRefsAndRender();
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  }
+});
+
+// ============================================================
+// Modal / forms
+// ============================================================
+let modalMode = "create"; // or "edit"
+let modalRow = null;
+
+$("newBtn").addEventListener("click", () => openModal("create"));
+$("modalClose").addEventListener("click", closeModal);
+$("modalCancel").addEventListener("click", closeModal);
+$("modal").addEventListener("click", (e) => { if (e.target === $("modal")) closeModal(); });
+
+function openModal(mode, row) {
+  modalMode = mode;
+  modalRow = row || null;
+  const cfg = RESOURCES[currentTab];
+  $("modalTitle").textContent = (mode === "create" ? `New ${cfg.label}` : `Edit ${cfg.label} #${row.id}`);
+  $("modalError").classList.remove("show");
+  renderModalFields();
+  $("modal").classList.add("show");
+}
+
+function closeModal() {
+  $("modal").classList.remove("show");
+  modalRow = null;
+}
+
+function renderModalFields() {
+  const cfg = RESOURCES[currentTab];
+  const wrap = $("modalFields");
+  const formState = collectFormValues(); // pick up any partial state for re-renders
+
+  wrap.innerHTML = cfg.fields.map(f => {
+    if (modalMode === "create" && f.editOnly) return "";
+    const id = `f_${f.name}`;
+    const initial = pickInitial(f, modalRow, formState);
+    const required = f.required ? `<span class="req">*</span>` : "";
+    const labelHtml = `<label for="${id}">${escapeHtml(f.label)}${required}</label>`;
+    let input = "";
+    if (f.type === "textarea") {
+      input = `<textarea id="${id}" name="${f.name}">${escapeHtml(initial ?? "")}</textarea>`;
+    } else if (f.type === "select") {
+      const opts = (f.options(formState) || []);
+      input = `<select id="${id}" name="${f.name}">
+        <option value="">— Select —</option>
+        ${opts.map(o => `<option value="${o.value}" ${String(initial) === String(o.value) ? "selected" : ""}>${escapeHtml(o.label)}</option>`).join("")}
+      </select>`;
+    } else if (f.type === "checkbox") {
+      const checked = initial == null ? !!f.default : !!initial;
+      input = `<div class="checkbox"><input id="${id}" name="${f.name}" type="checkbox" ${checked ? "checked" : ""}/><label for="${id}" style="margin:0;text-transform:none;letter-spacing:0;font-size:.85rem;color:var(--text)">Yes</label></div>`;
+    } else {
+      const stepAttr = f.step ? `step="${f.step}"` : "";
+      input = `<input id="${id}" name="${f.name}" type="${f.type}" ${stepAttr} value="${escapeHtml(initial ?? "")}" ${f.required ? "required" : ""}/>`;
+    }
+    const hint = f.hint ? `<div class="hint">${escapeHtml(f.hint)}</div>` : "";
+    return `<div class="field" data-field="${f.name}">${labelHtml}${input}${hint}</div>`;
+  }).join("");
+
+  // Re-render dependent selects when their parent fields change
+  cfg.fields.forEach(f => {
+    if (f.type === "select" && f.dependsOn) {
+      f.dependsOn.forEach(parent => {
+        const parentEl = wrap.querySelector(`[name="${parent}"]`);
+        if (parentEl) parentEl.addEventListener("change", renderModalFields);
+      });
+    }
+  });
+}
+
+function pickInitial(f, row, formState) {
+  if (formState && formState[f.name] !== undefined && formState[f.name] !== "") return formState[f.name];
+  if (!row) return f.default != null ? f.default : "";
+  // For row references like row.fromUnit, prefer the FK id key
+  if (row[f.name] !== undefined) return row[f.name];
+  return "";
+}
+
+function collectFormValues() {
+  const cfg = RESOURCES[currentTab];
+  const form = $("modalForm");
+  if (!form || !form.elements.length) return {};
+  const out = {};
+  for (const f of cfg.fields) {
+    const el = form.elements[f.name];
+    if (!el) continue;
+    if (f.type === "checkbox") out[f.name] = el.checked;
+    else out[f.name] = el.value;
+  }
+  return out;
+}
+
+$("modalForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const cfg = RESOURCES[currentTab];
+  const values = collectFormValues();
+  // Coerce types and drop empty optional fields
+  const payload = {};
+  for (const f of cfg.fields) {
+    if (modalMode === "create" && f.editOnly) continue;
+    let v = values[f.name];
+    if (f.type === "checkbox") {
+      payload[f.name] = !!v;
+    } else if (f.type === "number") {
+      if (v === "" || v == null) { if (f.required) {} else continue; }
+      else payload[f.name] = Number(v);
+    } else if (f.type === "select") {
+      if (v === "" || v == null) { if (f.required) {} else continue; }
+      else payload[f.name] = isNaN(Number(v)) ? v : Number(v);
+    } else {
+      if (v === "" || v == null) { if (f.required) {} else continue; }
+      else payload[f.name] = v;
+    }
+  }
+  // Validate required
+  for (const f of cfg.fields) {
+    if (modalMode === "create" && f.editOnly) continue;
+    if (f.required && (payload[f.name] === undefined || payload[f.name] === "" || payload[f.name] === null)) {
+      $("modalError").textContent = `${f.label} is required.`;
+      $("modalError").classList.add("show");
+      return;
+    }
+  }
+
+  try {
+    const endpoint = cfg.createEndpoint || cfg.endpoint;
+    if (modalMode === "create") {
+      await api(endpoint, { method: "POST", body: JSON.stringify(payload) });
+      toast(`${cfg.label} created`);
+    } else {
+      await api(`${cfg.endpoint}/${modalRow.id}`, { method: "PUT", body: JSON.stringify(payload) });
+      toast(`${cfg.label} updated`);
+    }
+    closeModal();
+    await loadRefsAndRender();
+  } catch (e) {
+    $("modalError").textContent = e.message;
+    $("modalError").classList.add("show");
+  }
+});
+
+// ============================================================
+// Boot
+// ============================================================
+(async function boot() {
+  if (!getToken()) { showLogin(); return; }
+  try {
+    const me = await api("/auth/me");
+    localStorage.setItem(USER_KEY, JSON.stringify(me.data));
+    showApp();
+  } catch (_) {
+    showLogin();
+  }
+})();
+</script>
+</body>
+</html>

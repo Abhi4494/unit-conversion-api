@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Unit Conversion</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #273449;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-strong: #0ea5e9;
+    --good: #4ade80;
+    --bad: #f87171;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 2rem 1rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+    color: var(--text); min-height: 100vh;
+  }
+  .container { max-width: 880px; margin: 0 auto; }
+  h1 { margin: 0 0 .25rem; font-size: 1.75rem; }
+  .subtitle { color: var(--muted); margin-bottom: 2rem; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.5rem; box-shadow: 0 12px 30px rgba(0,0,0,.35);
+  }
+
+  .row { display: grid; grid-template-columns: 1fr; gap: 1rem; margin-bottom: 1rem; }
+  @media (min-width: 720px) {
+    .row.two { grid-template-columns: 1fr 1fr; }
+    .row.three { grid-template-columns: 1fr auto 1fr; align-items: end; }
+  }
+
+  label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .35rem; text-transform: uppercase; letter-spacing: .05em; }
+  input, select {
+    width: 100%; padding: .7rem .9rem; font-size: 1rem;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56,189,248,.18); }
+  input[type=number] { font-variant-numeric: tabular-nums; font-size: 1.15rem; font-weight: 600; }
+
+  .swap {
+    align-self: end; height: 44px; width: 44px; border-radius: 50%;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--accent);
+    font-size: 1.2rem; cursor: pointer; transition: transform .2s, background .2s;
+  }
+  .swap:hover { background: var(--accent-strong); color: white; transform: rotate(180deg); }
+
+  .result {
+    margin-top: 1.5rem; padding: 1.25rem 1.5rem;
+    background: linear-gradient(135deg, rgba(56,189,248,.08), rgba(56,189,248,.02));
+    border: 1px solid rgba(56,189,248,.25); border-radius: 10px;
+    min-height: 90px;
+  }
+  .result .out-value {
+    font-size: 2rem; font-weight: 700; color: var(--accent);
+    font-variant-numeric: tabular-nums; word-break: break-all;
+  }
+  .result .out-unit { font-size: 1.1rem; color: var(--muted); margin-left: .35rem; font-weight: 400; }
+  .result .formula { color: var(--muted); font-size: .85rem; margin-top: .5rem; font-family: ui-monospace, "Consolas", monospace; }
+  .result .meta { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: .6rem; font-size: .8rem; color: var(--muted); }
+  .result.error {
+    background: rgba(248,113,113,.07); border-color: rgba(248,113,113,.35);
+  }
+  .result.error .out-value { color: var(--bad); font-size: 1rem; font-weight: 500; }
+
+  .badge {
+    display: inline-block; padding: .15rem .55rem; border-radius: 999px;
+    font-size: .7rem; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .badge.method { background: rgba(56,189,248,.12); border-color: rgba(56,189,248,.3); color: var(--accent); }
+
+  .chemical-wrap { display: none; }
+  .chemical-wrap.show { display: block; }
+  .chemical-wrap .hint { color: var(--warn); font-size: .8rem; margin-top: .35rem; }
+
+  .footer { text-align: center; margin-top: 1.5rem; color: var(--muted); font-size: .8rem; }
+  .footer code { background: var(--panel-2); padding: .1rem .4rem; border-radius: 4px; }
+
+  .loading::after {
+    content: "…"; animation: dots 1.2s steps(4, end) infinite;
+    display: inline-block; width: 1em; text-align: left; overflow: hidden;
+  }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Unit Conversion</h1>
+  <!-- <div class="subtitle">Live conversion · powered by <code style="background:#273449;padding:.1rem .4rem;border-radius:4px">/api/convert</code> · <a href="/admin.html" style="color:var(--accent);text-decoration:none">Admin →</a></div> -->
+  <div class="subtitle">Live conversion</div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label for="value">Value</label>
+        <input id="value" type="number" step="any" value="1" autocomplete="off" />
+      </div>
+    </div>
+
+    <div class="row three">
+      <div>
+        <label for="from">From</label>
+        <select id="from"></select>
+      </div>
+      <button class="swap" id="swap" title="Swap units" type="button">⇄</button>
+      <div>
+        <label for="to">To</label>
+        <select id="to"></select>
+      </div>
+    </div>
+
+    <div class="row chemical-wrap" id="chemicalWrap">
+      <div>
+        <label for="chemical">Chemical (required for mass ↔ volume)</label>
+        <select id="chemical"></select>
+        <div class="hint" id="chemicalHint">Cross-category conversion needs a density. Pick a chemical.</div>
+      </div>
+    </div>
+
+    <div class="result" id="result">
+      <div class="out-value" id="outValue">—</div>
+      <div class="formula" id="outFormula"></div>
+      <div class="meta" id="outMeta"></div>
+    </div>
+  </div>
+
+  <div class="footer">
+    Tip: try <code>5 MT → kg</code>, or <code>1 MT → L</code> with chemical <code>ETHANOL_100</code>.
+  </div>
+</div>
+
+<script>
+const API = "/api";
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  units: [],
+  categoriesById: {},
+  chemicals: [],
+};
+
+async function fetchJSON(url) {
+  const res = await fetch(url);
+  const json = await res.json();
+  if (!res.ok || !json.success) throw new Error(json.message || `HTTP ${res.status}`);
+  return json;
+}
+
+function unitLabel(u) {
+  const cat = u.category ? u.category.code : "?";
+  const sym = u.symbol ? ` (${u.symbol})` : "";
+  return `[${cat}] ${u.code} — ${u.name}${sym}`;
+}
+
+function populateUnits() {
+  const fromSel = $("from");
+  const toSel = $("to");
+  const grouped = {};
+  for (const u of state.units) {
+    const key = u.category ? u.category.code : "OTHER";
+    (grouped[key] ||= []).push(u);
+  }
+  const order = ["MASS", "VOLUME", "ENERGY", "AREA", "TIME", "COUNT"];
+  const keys = [...order.filter(k => grouped[k]), ...Object.keys(grouped).filter(k => !order.includes(k))];
+
+  for (const sel of [fromSel, toSel]) {
+    sel.innerHTML = "";
+    for (const k of keys) {
+      const group = document.createElement("optgroup");
+      group.label = state.categoriesById[grouped[k][0].categoryId]?.name || k;
+      for (const u of grouped[k]) {
+        const opt = document.createElement("option");
+        opt.value = u.code;
+        opt.textContent = `${u.code} — ${u.name}${u.symbol ? ` (${u.symbol})` : ""}`;
+        opt.dataset.categoryCode = k;
+        group.appendChild(opt);
+      }
+      sel.appendChild(group);
+    }
+  }
+  fromSel.value = "MT";
+  toSel.value = "kg";
+}
+
+function populateChemicals() {
+  const sel = $("chemical");
+  sel.innerHTML = "";
+  for (const c of state.chemicals) {
+    const opt = document.createElement("option");
+    opt.value = c.code;
+    opt.textContent = `${c.code} — ${c.name} (ρ = ${c.densityKgPerL} kg/L)`;
+    sel.appendChild(opt);
+  }
+  const eth = state.chemicals.find(c => c.code === "ETHANOL_100");
+  if (eth) sel.value = "ETHANOL_100";
+}
+
+function unitCategory(code) {
+  const u = state.units.find(x => x.code === code);
+  return u && u.category ? u.category.code : null;
+}
+
+function updateChemicalVisibility() {
+  const fromCat = unitCategory($("from").value);
+  const toCat = unitCategory($("to").value);
+  const crossMassVol =
+    (fromCat === "MASS" && toCat === "VOLUME") ||
+    (fromCat === "VOLUME" && toCat === "MASS");
+  $("chemicalWrap").classList.toggle("show", crossMassVol);
+  return crossMassVol;
+}
+
+function fmt(n) {
+  if (typeof n !== "number" || !isFinite(n)) return String(n);
+  const abs = Math.abs(n);
+  if (abs !== 0 && (abs < 1e-4 || abs >= 1e12)) return n.toExponential(6);
+  return n.toLocaleString(undefined, { maximumFractionDigits: 10 });
+}
+
+let convertSeq = 0;
+let debounceTimer = null;
+
+async function doConvert() {
+  const value = $("value").value;
+  const fromCode = $("from").value;
+  const toCode = $("to").value;
+  const needsChem = updateChemicalVisibility();
+  const chemicalCode = needsChem ? $("chemical").value : "";
+
+  const resultEl = $("result");
+  resultEl.classList.remove("error");
+
+  if (value === "" || isNaN(parseFloat(value))) {
+    $("outValue").textContent = "—";
+    $("outFormula").textContent = "";
+    $("outMeta").innerHTML = "";
+    return;
+  }
+
+  $("outValue").classList.add("loading");
+  $("outValue").textContent = "";
+
+  const params = new URLSearchParams({ value, fromCode, toCode });
+  if (chemicalCode) params.set("chemicalCode", chemicalCode);
+
+  const mySeq = ++convertSeq;
+  try {
+    const json = await fetchJSON(`${API}/convert?${params.toString()}`);
+    if (mySeq !== convertSeq) return;
+    const d = json.data;
+    $("outValue").classList.remove("loading");
+    $("outValue").innerHTML = `${fmt(d.output.value)}<span class="out-unit">${d.output.unit}</span>`;
+    $("outFormula").textContent = d.formula || "";
+    const meta = [];
+    if (d.method) meta.push(`<span class="badge method">${d.method}</span>`);
+    if (d.category) meta.push(`<span class="badge">${d.category.from} → ${d.category.to}</span>`);
+    if (d.chemical) meta.push(`<span class="badge">ρ = ${d.chemical.densityKgPerL} kg/L</span>`);
+    $("outMeta").innerHTML = meta.join("");
+  } catch (err) {
+    if (mySeq !== convertSeq) return;
+    $("outValue").classList.remove("loading");
+    resultEl.classList.add("error");
+    $("outValue").textContent = err.message;
+    $("outFormula").textContent = "";
+    $("outMeta").innerHTML = "";
+  }
+}
+
+function scheduleConvert() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(doConvert, 180);
+}
+
+async function init() {
+  try {
+    const [unitsJson, catsJson, chemsJson] = await Promise.all([
+      fetchJSON(`${API}/units?active=true`),
+      fetchJSON(`${API}/categories`),
+      fetchJSON(`${API}/chemicals`),
+    ]);
+    state.units = unitsJson.data;
+    state.chemicals = chemsJson.data;
+    for (const c of catsJson.data) state.categoriesById[c.id] = c;
+
+    populateUnits();
+    populateChemicals();
+    updateChemicalVisibility();
+    doConvert();
+  } catch (err) {
+    $("result").classList.add("error");
+    $("outValue").textContent = `Failed to load reference data: ${err.message}`;
+  }
+}
+
+$("value").addEventListener("input", scheduleConvert);
+$("from").addEventListener("change", scheduleConvert);
+$("to").addEventListener("change", scheduleConvert);
+$("chemical").addEventListener("change", scheduleConvert);
+$("swap").addEventListener("click", () => {
+  const f = $("from").value, t = $("to").value;
+  $("from").value = t; $("to").value = f;
+  scheduleConvert();
+});
+
+init();
+</script>
+</body>
+</html>
