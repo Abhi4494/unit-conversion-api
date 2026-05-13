@@ -238,7 +238,7 @@
 <!-- Main app (hidden until logged in) -->
 <div id="app" class="hidden">
   <div class="topbar">
-    <h1><a href="/">← Unit Conversion</a> · Admin</h1>
+    <h1><a href="__BASE_PATH_ADMIN__/">← Unit Conversion</a> · Admin</h1>
     <div>
       <span class="user" id="userInfo"></span>
       <button class="btn btn-ghost" id="logoutBtn">Logout</button>
@@ -296,7 +296,7 @@
 // ============================================================
 // API helpers
 // ============================================================
-const API = "/api";
+const API = "__BASE_PATH__/api";
 const TOKEN_KEY = "uc_admin_token";
 const USER_KEY = "uc_admin_user";
 

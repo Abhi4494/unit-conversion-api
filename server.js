@@ -3,6 +3,7 @@ const app = require('./src/app');
 const { sequelize } = require('./src/models');
 
 const PORT = process.env.PORT || 4000;
+const BASE_PATH_ADMIN = app.locals.basePathAdmin || '';
 
 (async () => {
   try {
@@ -16,9 +17,11 @@ const PORT = process.env.PORT || 4000;
     }
 
     app.listen(PORT, () => {
-      console.log(`🚀 Unit Conversion API running on http://localhost:${PORT}`);
-      console.log(`   Health: http://localhost:${PORT}/health`);
-      console.log(`   API:    http://localhost:${PORT}/api`);
+      const root = `http://localhost:${PORT}${BASE_PATH_ADMIN}`;
+      console.log(`🚀 Unit Conversion API running on ${root || `http://localhost:${PORT}`}`);
+      console.log(`   Health: ${root}/health`);
+      console.log(`   API:    ${root}/api`);
+      console.log(`   Admin:  ${root}/admin.html`);
     });
   } catch (err) {
     console.error('Failed to start server:', err);
